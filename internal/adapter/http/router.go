@@ -12,6 +12,12 @@ func NewRouter(
 ) http.Handler {
 	mux := http.NewServeMux()
 
+	docsHandler := handler.NewDocsHandler("api/openapi.yaml")
+
+	// Docs routes
+	mux.HandleFunc("GET /docs", docsHandler.ServeSwaggerUI)
+	mux.HandleFunc("GET /openapi.yaml", docsHandler.ServeOpenAPISpec)
+
 	// User routes
 	mux.HandleFunc("POST /users", userHandler.Create)
 	mux.HandleFunc("GET /users", userHandler.GetAll)
