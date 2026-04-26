@@ -123,20 +123,20 @@ func (s *WeatherService) GetWeatherHistory(ctx context.Context, userID int, city
 func mapWeatherCode(code int) string {
 	switch code {
 	case 0:
-		return "Clear"
+		return "Ясно"
 	case 1, 2, 3:
-		return "Partly cloudy"
+		return "Переменная облачность"
 	case 45, 48:
-		return "Fog"
+		return "Туман"
 	case 51, 53, 55:
-		return "Drizzle"
+		return "Морось"
 	case 61, 63, 65:
-		return "Rain"
+		return "Дождь"
 	case 71, 73, 75:
-		return "Snow"
+		return "Снег"
 	case 95:
-		return "Thunderstorm"
+		return "Гроза"
 	default:
-		return "Unknown"
+		return "Неизвестно"
 	}
 }
