@@ -1,0 +1,290 @@
+openapi: 3.0.3
+info:
+  title: Weather Service API
+  description: API for managing users, their favorite cities, and fetching weather information.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local server
+
+paths:
+  /users:
+    post:
+      summary: Create a new user
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid input
+    get:
+      summary: Get all users
+      operationId: getAllUsers
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+
+  /users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The user ID
+    get:
+      summary: Get user by ID
+      operationId: getUserById
+      responses:
+        '200':
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          description: User not found
+    put:
+      summary: Update a user
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      responses:
+        '204':
+          description: User updated
+        '400':
+          description: Invalid input
+    delete:
+      summary: Delete a user
+      operationId: deleteUser
+      responses:
+        '204':
+          description: User deleted
+
+  /users/{id}/cities:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The user ID
+    post:
+      summary: Add a favorite city for a user
+      operationId: addCity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/City'
+      responses:
+        '201':
+          description: City added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/City'
+    get:
+      summary: Get favorite cities for a user
+      operationId: getCitiesByUserId
+      responses:
+        '200':
+          description: List of cities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/City'
+
+  /users/{id}/cities/{city_id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The user ID
+      - name: city_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The city ID
+    delete:
+      summary: Remove a favorite city
+      operationId: deleteCity
+      responses:
+        '204':
+          description: City removed
+
+  /users/{id}/weather:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The user ID
+    get:
+      summary: Get weather for all favorite cities of a user
+      operationId: getUserWeather
+      responses:
+        '200':
+          description: Weather information
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WeatherResult'
+
+  /users/{id}/weather/history:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: The user ID
+      - name: city
+        in: query
+        schema:
+          type: string
+        description: Filter by city name
+      - name: limit
+        in: query
+        schema:
+          type: integer
+        description: Maximum number of records to return
+      - name: offset
+        in: query
+        schema:
+          type: integer
+        description: Number of records to skip
+    get:
+      summary: Get weather history for a user
+      operationId: getWeatherHistory
+      responses:
+        '200':
+          description: Weather history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherHistoryResponse'
+
+  /docs:
+    get:
+      summary: Swagger UI documentation
+      responses:
+        '200':
+          description: Swagger UI HTML page
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /openapi.yaml:
+    get:
+      summary: OpenAPI specification file
+      responses:
+        '200':
+          description: OpenAPI YAML file
+          content:
+            text/yaml:
+              schema:
+                type: string
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+        email:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - username
+        - email
+
+    City:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user_id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+      required:
+        - name
+
+    WeatherResult:
+      type: object
+      properties:
+        city:
+          type: string
+        temperature:
+          type: number
+        description:
+          type: string
+
+    WeatherHistory:
+      type: object
+      properties:
+        city:
+          type: string
+        temperature:
+          type: number
+        description:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+
+    WeatherHistoryResponse:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        city:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeatherHistory'
