@@ -1,34 +1,59 @@
 package main
 
 import (
+	"database/sql"
 	"log"
 	stdhttp "net/http"
-	"path/filepath"
+	"os"
 	"time"
 
 	routerpkg "http_server/internal/adapter/http"
-	handlerpkg "http_server/internal/adapter/http/handler"
+	"http_server/internal/adapter/http/handler"
+	"http_server/internal/adapter/repository/postgres"
 	ext "http_server/internal/external/http"
 	"http_server/internal/service"
+
+	_ "github.com/lib/pq"
 )
 
 func main() {
-    httpClient := &stdhttp.Client{Timeout: 10 * time.Second}
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = "postgres://postgres:postgres@localhost:5432/weather_db?sslmode=disable"
+	}
 
-    weatherClient := ext.NewWeatherClient(httpClient)
-    geoClient := ext.NewGeolocationClient(httpClient)
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Fatalf("failed to open database: %v", err)
+	}
+	defer db.Close()
 
-    svc := service.NewWeatherService(weatherClient, geoClient)
+	if err := db.Ping(); err != nil {
+		log.Printf("warning: could not ping database: %v", err)
+	}
 
-    h := handlerpkg.NewHandler(svc)
+	httpClient := &stdhttp.Client{Timeout: 10 * time.Second}
 
-    // Path to openapi.yaml (relative to cmd/api working directory).
-    openapiPath := filepath.Join("..", "..", "api", "openapi.yaml")
-    r := routerpkg.NewRouter(h, openapiPath)
+	weatherAPI := ext.NewWeatherClient(httpClient)
+	geoAPI := ext.NewGeolocationClient(httpClient)
 
-    addr := ":8080"
-    log.Printf("starting server on %s", addr)
-    if err := stdhttp.ListenAndServe(addr, r); err != nil {
-        log.Fatalf("server failed: %v", err)
-    }
+	userRepo := postgres.NewUserRepository(db)
+	cityRepo := postgres.NewCityRepository(db)
+	historyRepo := postgres.NewWeatherHistoryRepository(db)
+
+	userService := service.NewUserService(userRepo)
+	cityService := service.NewCityService(cityRepo)
+	weatherService := service.NewWeatherService(userRepo, cityRepo, historyRepo, weatherAPI, geoAPI)
+
+	userHandler := handler.NewUserHandler(userService)
+	cityHandler := handler.NewCityHandler(cityService)
+	weatherHandler := handler.NewWeatherHandler(weatherService)
+
+	r := routerpkg.NewRouter(userHandler, cityHandler, weatherHandler)
+
+	addr := ":8080"
+	log.Printf("starting server on %s", addr)
+	if err := stdhttp.ListenAndServe(addr, r); err != nil {
+		log.Fatalf("server failed: %v", err)
+	}
 }

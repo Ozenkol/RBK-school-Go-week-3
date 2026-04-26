@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"http_server/internal/service"
 	"net/http"
 	"net/url"
 )
@@ -21,13 +20,11 @@ func NewGeolocationClient(httpClient *http.Client) *GeolocationClient {
 	}
 }
 
-type openMeteoResponse struct {
-	CurrentWeather struct {
-		Temperature float64 `json:"temperature"`
-		Windspeed   float64 `json:"windspeed"`
-		Weathercode int     `json:"weathercode"`
-		Time        string  `json:"time"`
-	} `json:"current_weather"`
+type openMeteoGeoResponse struct {
+	Results []struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+	} `json:"results"`
 }
 
 func (c *GeolocationClient) GetLatitudeLongitudeByCity(ctx context.Context, city string) (float64, float64, error) {
@@ -37,35 +34,35 @@ func (c *GeolocationClient) GetLatitudeLongitudeByCity(ctx context.Context, city
 	}
 
 	q := u.Query()
-	q.Set("latitude", fmt.Sprintf("%.4f", lat))
-	q.Set("longitude", fmt.Sprintf("%.4f", lon))
-	q.Set("current_weather", "true")
+	q.Set("name", city)
+	q.Set("count", "1")
+	q.Set("language", "en")
+	q.Set("format", "json")
 	u.RawQuery = q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+		return 0, 0, fmt.Errorf("create request: %w", err)
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("call external api: %w", err)
+		return 0, 0, fmt.Errorf("call geocoding api: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("external api returned status: %d", resp.StatusCode)
+		return 0, 0, fmt.Errorf("geocoding api returned status: %d", resp.StatusCode)
 	}
 
-	var result openMeteoResponse
+	var result openMeteoGeoResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("decode external api response: %w", err)
+		return 0, 0, fmt.Errorf("decode geocoding api response: %w", err)
 	}
 
-	return &service.ProviderWeatherResponse{
-		Temperature: result.CurrentWeather.Temperature,
-		WindSpeed:   result.CurrentWeather.Windspeed,
-		WeatherCode: result.CurrentWeather.Weathercode,
-		Time:        result.CurrentWeather.Time,
-	}, nil
+	if len(result.Results) == 0 {
+		return 0, 0, fmt.Errorf("city not found: %s", city)
+	}
+
+	return result.Results[0].Latitude, result.Results[0].Longitude, nil
 }
