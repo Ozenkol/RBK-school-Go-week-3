@@ -2,6 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"http_server/internal/adapter/http/middleware"
+	"http_server/internal/auth"
 	"http_server/internal/domain"
 	"http_server/internal/service"
 	"net/http"
@@ -17,12 +19,12 @@ func NewCityHandler(svc *service.CityService) *CityHandler {
 }
 
 func (h *CityHandler) Add(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.PathValue("id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	claims, ok := r.Context().Value(middleware.UserKey).(*auth.Claims)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	userID := claims.UserID
 
 	var city domain.City
 	if err := json.NewDecoder(r.Body).Decode(&city); err != nil {
@@ -42,12 +44,12 @@ func (h *CityHandler) Add(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CityHandler) GetByUserID(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.PathValue("id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	claims, ok := r.Context().Value(middleware.UserKey).(*auth.Claims)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	userID := claims.UserID
 
 	cities, err := h.svc.GetByUserID(r.Context(), userID)
 	if err != nil {
@@ -60,12 +62,12 @@ func (h *CityHandler) GetByUserID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CityHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.PathValue("id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	claims, ok := r.Context().Value(middleware.UserKey).(*auth.Claims)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	userID := claims.UserID
 
 	cityIDStr := r.PathValue("city_id")
 	cityID, err := strconv.Atoi(cityIDStr)

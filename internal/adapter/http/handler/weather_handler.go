@@ -2,6 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"http_server/internal/adapter/http/middleware"
+	"http_server/internal/auth"
 	"http_server/internal/service"
 	"net/http"
 	"strconv"
@@ -16,12 +18,12 @@ func NewWeatherHandler(svc *service.WeatherService) *WeatherHandler {
 }
 
 func (h *WeatherHandler) GetUserWeather(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.PathValue("id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	claims, ok := r.Context().Value(middleware.UserKey).(*auth.Claims)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	userID := claims.UserID
 
 	results, err := h.svc.GetUserWeather(r.Context(), userID)
 	if err != nil {
@@ -34,12 +36,12 @@ func (h *WeatherHandler) GetUserWeather(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *WeatherHandler) GetWeatherHistory(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.PathValue("id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	claims, ok := r.Context().Value(middleware.UserKey).(*auth.Claims)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	userID := claims.UserID
 
 	query := r.URL.Query()
 	city := query.Get("city")
