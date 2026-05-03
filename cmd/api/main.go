@@ -48,8 +48,9 @@ func main() {
 	userHandler := handler.NewUserHandler(userService)
 	cityHandler := handler.NewCityHandler(cityService)
 	weatherHandler := handler.NewWeatherHandler(weatherService)
+	authHandler := handler.NewAuthHandler(userService)
 
-	r := routerpkg.NewRouter(userHandler, cityHandler, weatherHandler)
+	r := routerpkg.NewRouter(userHandler, cityHandler, weatherHandler, authHandler)
 
 	addr := ":8080"
 	log.Printf("starting server on %s", addr)
