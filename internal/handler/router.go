@@ -1,20 +1,19 @@
-package router
+package handler
 
 import (
-	"http_server/internal/adapter/http/handler"
-	"http_server/internal/adapter/http/middleware"
+	"http_server/internal/middleware"
 	"net/http"
 )
 
 func NewRouter(
-	userHandler *handler.UserHandler,
-	cityHandler *handler.CityHandler,
-	weatherHandler *handler.WeatherHandler,
-	authHandler *handler.AuthHandler,
+	userHandler *UserHandler,
+	cityHandler *CityHandler,
+	weatherHandler *WeatherHandler,
+	authHandler *AuthHandler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
-	docsHandler := handler.NewDocsHandler("../../api/openapi.yaml")
+	docsHandler := NewDocsHandler("../../api/openapi.yaml")
 
 	// Docs routes
 	mux.HandleFunc("GET /docs", docsHandler.ServeSwaggerUI)

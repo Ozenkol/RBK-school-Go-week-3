@@ -4,14 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"http_server/internal/service"
 	"net/http"
 	"net/url"
 )
-
-type WeatherProviderResponse struct {
-	Temperature float64
-	WeatherCode int
-}
 
 type WeatherClient struct {
 	httpClient *http.Client
@@ -32,10 +28,10 @@ type openMeteoWeatherResponse struct {
 	} `json:"current_weather"`
 }
 
-func (c *WeatherClient) GetCurrentWeather(ctx context.Context, lat, lon float64) (*WeatherProviderResponse, error) {
+func (c *WeatherClient) GetCurrentWeather(ctx context.Context, lat, lon float64) (service.WeatherResponse, error) {
 	u, err := url.Parse(c.baseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse base url: %w", err)
+		return service.WeatherResponse{}, fmt.Errorf("parse base url: %w", err)
 	}
 
 	q := u.Query()
@@ -46,25 +42,25 @@ func (c *WeatherClient) GetCurrentWeather(ctx context.Context, lat, lon float64)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+		return service.WeatherResponse{}, fmt.Errorf("create request: %w", err)
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("call external weather api: %w", err)
+		return service.WeatherResponse{}, fmt.Errorf("call external weather api: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("external weather api returned status: %d", resp.StatusCode)
+		return service.WeatherResponse{}, fmt.Errorf("external weather api returned status: %d", resp.StatusCode)
 	}
 
 	var result openMeteoWeatherResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("decode external weather api response: %w", err)
+		return service.WeatherResponse{}, fmt.Errorf("decode external weather api response: %w", err)
 	}
 
-	return &WeatherProviderResponse{
+	return service.WeatherResponse{
 		Temperature: result.CurrentWeather.Temperature,
 		WeatherCode: result.CurrentWeather.Weathercode,
 	}, nil

@@ -4,24 +4,24 @@ import (
 	"context"
 	"errors"
 	"http_server/internal/auth"
-	"http_server/internal/domain"
+	"http_server/internal/model"
 )
 
 type UserService struct {
-	repo domain.UserRepository
+	repo UserRepository
 }
 
-func NewUserService(repo domain.UserRepository) *UserService {
+func NewUserService(repo UserRepository) *UserService {
 	return &UserService{repo: repo}
 }
 
-func (s *UserService) Register(ctx context.Context, username, email, password string) (*domain.User, error) {
+func (s *UserService) Register(ctx context.Context, username, email, password string) (*model.User, error) {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
 		return nil, err
 	}
 
-	user := &domain.User{
+	user := &model.User{
 		Username:     username,
 		Email:        email,
 		PasswordHash: hash,
@@ -51,24 +51,12 @@ func (s *UserService) Login(ctx context.Context, email, password string) (string
 	return auth.GenerateToken(user.ID, user.Email, user.Role)
 }
 
-func (s *UserService) Create(ctx context.Context, user *domain.User) error {
-	return s.repo.Create(ctx, user)
-}
-
-func (s *UserService) GetByID(ctx context.Context, id int) (*domain.User, error) {
+func (s *UserService) GetByID(ctx context.Context, id int) (*model.User, error) {
 	return s.repo.GetByID(ctx, id)
 }
 
-func (s *UserService) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
-	return s.repo.GetByEmail(ctx, email)
-}
-
-func (s *UserService) GetAll(ctx context.Context) ([]domain.User, error) {
+func (s *UserService) GetAll(ctx context.Context) ([]model.User, error) {
 	return s.repo.GetAll(ctx)
-}
-
-func (s *UserService) Update(ctx context.Context, user *domain.User) error {
-	return s.repo.Update(ctx, user)
 }
 
 func (s *UserService) Delete(ctx context.Context, id int) error {

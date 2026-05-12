@@ -2,11 +2,13 @@ package handler
 
 import (
 	"encoding/json"
-	"http_server/internal/adapter/http/middleware"
 	"http_server/internal/auth"
+	"http_server/internal/dto"
+	"http_server/internal/middleware"
 	"http_server/internal/service"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 type WeatherHandler struct {
@@ -31,8 +33,17 @@ func (h *WeatherHandler) GetUserWeather(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	resp := make([]dto.WeatherResponse, 0, len(results))
+	for _, res := range results {
+		resp = append(resp, dto.WeatherResponse{
+			City:        res.City,
+			Temperature: res.Temperature,
+			Description: res.Description,
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(results)
+	json.NewEncoder(w).Encode(resp)
 }
 
 func (h *WeatherHandler) GetWeatherHistory(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +75,21 @@ func (h *WeatherHandler) GetWeatherHistory(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	historyDTOs := make([]dto.WeatherHistoryItemDTO, 0, len(history))
+	for _, h := range history {
+		historyDTOs = append(historyDTOs, dto.WeatherHistoryItemDTO{
+			Temperature: h.Temperature,
+			Description: h.Description,
+			RequestedAt: h.RequestedAt.Format(time.RFC3339),
+		})
+	}
+
+	resp := dto.WeatherHistoryResponse{
+		UserID:  userID,
+		City:    city,
+		History: historyDTOs,
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(history)
+	json.NewEncoder(w).Encode(resp)
 }

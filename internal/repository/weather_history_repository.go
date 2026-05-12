@@ -1,10 +1,10 @@
-package postgres
+package repository
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
-	"http_server/internal/domain"
+	"http_server/internal/model"
 )
 
 type WeatherHistoryRepository struct {
@@ -21,7 +21,7 @@ func (r *WeatherHistoryRepository) Save(ctx context.Context, userID int, city st
 	return err
 }
 
-func (r *WeatherHistoryRepository) GetHistory(ctx context.Context, userID int, city string, limit, offset int) ([]domain.WeatherHistory, error) {
+func (r *WeatherHistoryRepository) GetHistory(ctx context.Context, userID int, city string, limit, offset int) ([]model.WeatherHistory, error) {
 	query := `SELECT city, temperature, description, requested_at FROM weather_history WHERE user_id = $1`
 	args := []interface{}{userID}
 	argCount := 1
@@ -52,9 +52,9 @@ func (r *WeatherHistoryRepository) GetHistory(ctx context.Context, userID int, c
 	}
 	defer rows.Close()
 
-	var history []domain.WeatherHistory
+	var history []model.WeatherHistory
 	for rows.Next() {
-		var h domain.WeatherHistory
+		var h model.WeatherHistory
 		if err := rows.Scan(&h.City, &h.Temperature, &h.Description, &h.RequestedAt); err != nil {
 			return nil, err
 		}
