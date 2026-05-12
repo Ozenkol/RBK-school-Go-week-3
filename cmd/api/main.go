@@ -4,25 +4,21 @@ import (
 	"database/sql"
 	"log"
 	stdhttp "net/http"
-	"os"
 	"time"
 
-	routerpkg "http_server/internal/adapter/http"
-	"http_server/internal/adapter/http/handler"
-	"http_server/internal/adapter/repository/postgres"
-	ext "http_server/internal/external/http"
+	"http_server/internal/config"
+	"http_server/internal/external/http"
+	"http_server/internal/handler"
+	"http_server/internal/repository"
 	"http_server/internal/service"
 
 	_ "github.com/lib/pq"
 )
 
 func main() {
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://postgres:postgres@localhost:5432/weather_db?sslmode=disable"
-	}
+	cfg := config.LoadConfig()
 
-	db, err := sql.Open("postgres", dbURL)
+	db, err := sql.Open("postgres", cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
@@ -34,12 +30,12 @@ func main() {
 
 	httpClient := &stdhttp.Client{Timeout: 10 * time.Second}
 
-	weatherAPI := ext.NewWeatherClient(httpClient)
-	geoAPI := ext.NewGeolocationClient(httpClient)
+	weatherAPI := external.NewWeatherClient(httpClient)
+	geoAPI := external.NewGeolocationClient(httpClient)
 
-	userRepo := postgres.NewUserRepository(db)
-	cityRepo := postgres.NewCityRepository(db)
-	historyRepo := postgres.NewWeatherHistoryRepository(db)
+	userRepo := repository.NewUserRepository(db)
+	cityRepo := repository.NewCityRepository(db)
+	historyRepo := repository.NewWeatherHistoryRepository(db)
 
 	userService := service.NewUserService(userRepo)
 	cityService := service.NewCityService(cityRepo)
@@ -50,11 +46,10 @@ func main() {
 	weatherHandler := handler.NewWeatherHandler(weatherService)
 	authHandler := handler.NewAuthHandler(userService)
 
-	r := routerpkg.NewRouter(userHandler, cityHandler, weatherHandler, authHandler)
+	r := handler.NewRouter(userHandler, cityHandler, weatherHandler, authHandler)
 
-	addr := ":8080"
-	log.Printf("starting server on %s", addr)
-	if err := stdhttp.ListenAndServe(addr, r); err != nil {
+	log.Printf("starting server on %s", cfg.Port)
+	if err := stdhttp.ListenAndServe(cfg.Port, r); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
 }

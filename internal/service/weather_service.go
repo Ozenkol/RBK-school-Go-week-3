@@ -3,25 +3,37 @@ package service
 import (
 	"context"
 	"fmt"
-	"http_server/internal/domain"
-	ext "http_server/internal/external/http"
+	"http_server/internal/model"
 	"sync"
 )
 
+type WeatherAPI interface {
+	GetCurrentWeather(ctx context.Context, lat, lon float64) (WeatherResponse, error)
+}
+
+type GeolocationAPI interface {
+	GetLatitudeLongitudeByCity(ctx context.Context, city string) (float64, float64, error)
+}
+
+type WeatherResponse struct {
+	Temperature float64
+	WeatherCode int
+}
+
 type WeatherService struct {
-	userRepo     domain.UserRepository
-	cityRepo     domain.CityRepository
-	historyRepo  domain.WeatherHistoryRepository
-	weatherAPI   *ext.WeatherClient
-	geoAPI       *ext.GeolocationClient
+	userRepo    UserRepository
+	cityRepo    CityRepository
+	historyRepo WeatherHistoryRepository
+	weatherAPI  WeatherAPI
+	geoAPI      GeolocationAPI
 }
 
 func NewWeatherService(
-	userRepo domain.UserRepository,
-	cityRepo domain.CityRepository,
-	historyRepo domain.WeatherHistoryRepository,
-	weatherAPI *ext.WeatherClient,
-	geoAPI *ext.GeolocationClient,
+	userRepo UserRepository,
+	cityRepo CityRepository,
+	historyRepo WeatherHistoryRepository,
+	weatherAPI WeatherAPI,
+	geoAPI GeolocationAPI,
 ) *WeatherService {
 	return &WeatherService{
 		userRepo:    userRepo,
@@ -32,8 +44,7 @@ func NewWeatherService(
 	}
 }
 
-func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]domain.WeatherResult, error) {
-	// 1. Get user and check if not deleted
+func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]model.WeatherResult, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
@@ -42,15 +53,13 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]doma
 		return nil, fmt.Errorf("user not found or deleted")
 	}
 
-	// 2. Get cities
 	cities, err := s.cityRepo.GetByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("get cities: %w", err)
 	}
 
-	// 3. Get weather for each city in parallel
 	var wg sync.WaitGroup
-	resultsChan := make(chan domain.WeatherResult, len(cities))
+	resultsChan := make(chan model.WeatherResult, len(cities))
 	errChan := make(chan error, len(cities))
 
 	for _, city := range cities {
@@ -58,14 +67,12 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]doma
 		go func(cityName string) {
 			defer wg.Done()
 
-			// Geocode city
 			lat, lon, err := s.geoAPI.GetLatitudeLongitudeByCity(ctx, cityName)
 			if err != nil {
 				errChan <- fmt.Errorf("geocode city %s: %w", cityName, err)
 				return
 			}
 
-			// Get weather
 			resp, err := s.weatherAPI.GetCurrentWeather(ctx, lat, lon)
 			if err != nil {
 				errChan <- fmt.Errorf("get weather for %s: %w", cityName, err)
@@ -74,16 +81,13 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]doma
 
 			desc := mapWeatherCode(resp.WeatherCode)
 
-			// Save to history
 			err = s.historyRepo.Save(ctx, userID, cityName, resp.Temperature, desc)
 			if err != nil {
-				// We might log this error instead of failing the whole request,
-				// but for now let's send it to errChan
 				errChan <- fmt.Errorf("save history for %s: %w", cityName, err)
 				return
 			}
 
-			resultsChan <- domain.WeatherResult{
+			resultsChan <- model.WeatherResult{
 				City:        cityName,
 				Temperature: resp.Temperature,
 				Description: desc,
@@ -96,10 +100,10 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]doma
 	close(errChan)
 
 	if len(errChan) > 0 {
-		return nil, <-errChan // Return the first error
+		return nil, <-errChan
 	}
 
-	var results []domain.WeatherResult
+	var results []model.WeatherResult
 	for res := range resultsChan {
 		results = append(results, res)
 	}
@@ -107,17 +111,13 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]doma
 	return results, nil
 }
 
-func (s *WeatherService) GetWeatherHistory(ctx context.Context, userID int, city string, limit, offset int) (*domain.WeatherHistoryResponse, error) {
+func (s *WeatherService) GetWeatherHistory(ctx context.Context, userID int, city string, limit, offset int) ([]model.WeatherHistory, error) {
 	history, err := s.historyRepo.GetHistory(ctx, userID, city, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("get history: %w", err)
 	}
 
-	return &domain.WeatherHistoryResponse{
-		UserID:  userID,
-		City:    city,
-		History: history,
-	}, nil
+	return history, nil
 }
 
 func mapWeatherCode(code int) string {
