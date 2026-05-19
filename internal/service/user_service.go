@@ -5,19 +5,25 @@ import (
 	"errors"
 	"http_server/internal/auth"
 	"http_server/internal/model"
+	"go.uber.org/zap"
 )
 
-type UserService struct {
-	repo UserRepository
+type UserServiceImpl struct {
+	repo   UserRepository
+	logger *zap.Logger
 }
 
-func NewUserService(repo UserRepository) *UserService {
-	return &UserService{repo: repo}
+func NewUserService(repo UserRepository, logger *zap.Logger) *UserServiceImpl {
+	return &UserServiceImpl{
+		repo:   repo,
+		logger: logger,
+	}
 }
 
-func (s *UserService) Register(ctx context.Context, username, email, password string) (*model.User, error) {
+func (s *UserServiceImpl) Register(ctx context.Context, username, email, password string) (*model.User, error) {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
+		s.logger.Error("failed to hash password", zap.Error(err))
 		return nil, err
 	}
 
@@ -29,36 +35,46 @@ func (s *UserService) Register(ctx context.Context, username, email, password st
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
+		s.logger.Error("failed to create user",
+			zap.String("email", email),
+			zap.Error(err),
+		)
 		return nil, err
 	}
 
 	return user, nil
 }
 
-func (s *UserService) Login(ctx context.Context, email, password string) (string, error) {
+func (s *UserServiceImpl) Login(ctx context.Context, email, password string) (string, error) {
 	user, err := s.repo.GetByEmail(ctx, email)
 	if err != nil {
+		s.logger.Error("failed to get user by email",
+			zap.String("email", email),
+			zap.Error(err),
+		)
 		return "", err
 	}
 	if user == nil {
+		s.logger.Warn("login failed: user not found", zap.String("email", email))
 		return "", errors.New("invalid credentials")
 	}
 
 	if !auth.CheckPasswordHash(password, user.PasswordHash) {
+		s.logger.Warn("login failed: invalid password", zap.String("email", email))
 		return "", errors.New("invalid credentials")
 	}
 
 	return auth.GenerateToken(user.ID, user.Email, user.Role)
 }
 
-func (s *UserService) GetByID(ctx context.Context, id int) (*model.User, error) {
+func (s *UserServiceImpl) GetByID(ctx context.Context, id int) (*model.User, error) {
 	return s.repo.GetByID(ctx, id)
 }
 
-func (s *UserService) GetAll(ctx context.Context) ([]model.User, error) {
+func (s *UserServiceImpl) GetAll(ctx context.Context) ([]model.User, error) {
 	return s.repo.GetAll(ctx)
 }
 
-func (s *UserService) Delete(ctx context.Context, id int) error {
+func (s *UserServiceImpl) Delete(ctx context.Context, id int) error {
 	return s.repo.Delete(ctx, id)
 }

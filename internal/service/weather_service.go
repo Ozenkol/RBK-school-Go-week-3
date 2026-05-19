@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"http_server/internal/model"
 	"sync"
+	"go.uber.org/zap"
 )
 
 type WeatherAPI interface {
@@ -20,12 +21,13 @@ type WeatherResponse struct {
 	WeatherCode int
 }
 
-type WeatherService struct {
+type WeatherServiceImpl struct {
 	userRepo    UserRepository
 	cityRepo    CityRepository
 	historyRepo WeatherHistoryRepository
 	weatherAPI  WeatherAPI
 	geoAPI      GeolocationAPI
+	logger      *zap.Logger
 }
 
 func NewWeatherService(
@@ -34,17 +36,19 @@ func NewWeatherService(
 	historyRepo WeatherHistoryRepository,
 	weatherAPI WeatherAPI,
 	geoAPI GeolocationAPI,
-) *WeatherService {
-	return &WeatherService{
+	logger *zap.Logger,
+) *WeatherServiceImpl {
+	return &WeatherServiceImpl{
 		userRepo:    userRepo,
 		cityRepo:    cityRepo,
 		historyRepo: historyRepo,
 		weatherAPI:  weatherAPI,
 		geoAPI:      geoAPI,
+		logger:      logger,
 	}
 }
 
-func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]model.WeatherResult, error) {
+func (s *WeatherServiceImpl) GetUserWeather(ctx context.Context, userID int) ([]model.WeatherResult, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
@@ -111,7 +115,7 @@ func (s *WeatherService) GetUserWeather(ctx context.Context, userID int) ([]mode
 	return results, nil
 }
 
-func (s *WeatherService) GetWeatherHistory(ctx context.Context, userID int, city string, limit, offset int) ([]model.WeatherHistory, error) {
+func (s *WeatherServiceImpl) GetWeatherHistory(ctx context.Context, userID int, city string, limit, offset int) ([]model.WeatherHistory, error) {
 	history, err := s.historyRepo.GetHistory(ctx, userID, city, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("get history: %w", err)

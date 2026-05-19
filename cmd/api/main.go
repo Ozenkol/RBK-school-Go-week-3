@@ -2,30 +2,34 @@ package main
 
 import (
 	"database/sql"
-	"log"
 	stdhttp "net/http"
 	"time"
 
 	"http_server/internal/config"
 	"http_server/internal/external/http"
 	"http_server/internal/handler"
+	"http_server/internal/logger"
 	"http_server/internal/repository"
 	"http_server/internal/service"
 
+	"go.uber.org/zap"
 	_ "github.com/lib/pq"
 )
 
 func main() {
 	cfg := config.LoadConfig()
+	logger.Init()
+	l := logger.GetLogger()
+	defer l.Sync()
 
 	db, err := sql.Open("postgres", cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("failed to open database: %v", err)
+		l.Fatal("failed to open database", zap.Error(err))
 	}
 	defer db.Close()
 
 	if err := db.Ping(); err != nil {
-		log.Printf("warning: could not ping database: %v", err)
+		l.Warn("could not ping database", zap.Error(err))
 	}
 
 	httpClient := &stdhttp.Client{Timeout: 10 * time.Second}
@@ -37,9 +41,9 @@ func main() {
 	cityRepo := repository.NewCityRepository(db)
 	historyRepo := repository.NewWeatherHistoryRepository(db)
 
-	userService := service.NewUserService(userRepo)
-	cityService := service.NewCityService(cityRepo)
-	weatherService := service.NewWeatherService(userRepo, cityRepo, historyRepo, weatherAPI, geoAPI)
+	userService := service.NewUserService(userRepo, l)
+	cityService := service.NewCityService(cityRepo, l)
+	weatherService := service.NewWeatherService(userRepo, cityRepo, historyRepo, weatherAPI, geoAPI, l)
 
 	userHandler := handler.NewUserHandler(userService)
 	cityHandler := handler.NewCityHandler(cityService)
@@ -48,8 +52,8 @@ func main() {
 
 	r := handler.NewRouter(userHandler, cityHandler, weatherHandler, authHandler)
 
-	log.Printf("starting server on %s", cfg.Port)
+	l.Info("starting server", zap.String("port", cfg.Port))
 	if err := stdhttp.ListenAndServe(cfg.Port, r); err != nil {
-		log.Fatalf("server failed: %v", err)
+		l.Fatal("server failed", zap.Error(err))
 	}
 }

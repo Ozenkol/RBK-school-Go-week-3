@@ -12,10 +12,10 @@ import (
 )
 
 type WeatherHandler struct {
-	svc *service.WeatherService
+	svc service.WeatherService
 }
 
-func NewWeatherHandler(svc *service.WeatherService) *WeatherHandler {
+func NewWeatherHandler(svc service.WeatherService) *WeatherHandler {
 	return &WeatherHandler{svc: svc}
 }
 

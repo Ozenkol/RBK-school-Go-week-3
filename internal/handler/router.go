@@ -44,5 +44,5 @@ func NewRouter(
 	mux.Handle("GET /weather", authM(http.HandlerFunc(weatherHandler.GetUserWeather)))
 	mux.Handle("GET /weather/history", authM(http.HandlerFunc(weatherHandler.GetWeatherHistory)))
 
-	return mux
+	return middleware.LoggingMiddleware(mux)
 }
