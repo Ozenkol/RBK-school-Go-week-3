@@ -60,13 +60,13 @@ func (r *UserRepository) GetAll(ctx context.Context) ([]model.User, error) {
 }
 
 func (r *UserRepository) Update(ctx context.Context, user *model.User) error {
-	query := `UPDATE users SET username = $1, email = $2, password_hash = $3, role = $4, updated_at = NOW() WHERE id = $5 AND deleted_at IS NULL`
+	query := `UPDATE users SET username = $1, email = $2, password_hash = $3, role = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $5 AND deleted_at IS NULL`
 	_, err := r.db.ExecContext(ctx, query, user.Username, user.Email, user.PasswordHash, user.Role, user.ID)
 	return err
 }
 
 func (r *UserRepository) Delete(ctx context.Context, id int) error {
-	query := `UPDATE users SET deleted_at = NOW() WHERE id = $1`
+	query := `UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = $1`
 	_, err := r.db.ExecContext(ctx, query, id)
 	return err
 }

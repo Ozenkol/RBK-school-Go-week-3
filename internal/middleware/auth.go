@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-type contextKey string
-
 const UserKey contextKey = "user"
 
 func AuthMiddleware(next http.Handler) http.Handler {

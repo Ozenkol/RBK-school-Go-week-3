@@ -11,10 +11,10 @@ import (
 )
 
 type CityHandler struct {
-	svc *service.CityService
+	svc service.CityService
 }
 
-func NewCityHandler(svc *service.CityService) *CityHandler {
+func NewCityHandler(svc service.CityService) *CityHandler {
 	return &CityHandler{svc: svc}
 }
 

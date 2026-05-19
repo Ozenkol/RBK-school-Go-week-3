@@ -9,10 +9,10 @@ import (
 )
 
 type AuthHandler struct {
-	svc *service.UserService
+	svc service.UserService
 }
 
-func NewAuthHandler(svc *service.UserService) *AuthHandler {
+func NewAuthHandler(svc service.UserService) *AuthHandler {
 	return &AuthHandler{svc: svc}
 }
 
