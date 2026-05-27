@@ -1,101 +1,60 @@
-# Weather Service API (Go + PostgreSQL)
+# Weather Service (Microservices with Docker)
 
-REST API для управления пользователями, их городами и получения текущей погоды с сохранением истории запросов.
+Проект разделен на два микросервиса для обеспечения отказоустойчивости и разделения ответственности.
 
-## Что делает сервис
+## Архитектура
 
-- CRUD для пользователей.
-- Добавление/удаление избранных городов пользователя.
-- Получение текущей погоды по всем городам пользователя.
-- Сохранение истории погодных запросов в PostgreSQL.
-- Просмотр истории погоды с пагинацией и фильтром по городу.
-- Swagger/OpenAPI документация.
+1.  **API Service (Port 8080)**: Основной сервис с бизнес-логикой, аутентификацией, работой с PostgreSQL и управлением пользователями/городами.
+2.  **Gateway Service (Port 8081)**: Сервис-шлюз для взаимодействия с внешними API (Open-Meteo). Он проксирует запросы на получение координат и погоды.
+3.  **PostgreSQL**: База данных для хранения пользователей, городов и истории погоды.
 
-## Стек
+## Основные возможности
 
-- Go `1.24.3`
-- PostgreSQL
-- Драйвер БД: `github.com/lib/pq`
-- HTTP роутинг: стандартный `net/http` (`http.ServeMux`)
+- Аутентификация через JWT.
+- Управление городами для каждого пользователя.
+- Получение текущей погоды для всех избранных городов (через Gateway).
+- Сохранение и просмотр истории погоды.
+- Структурированное логирование (zap).
+- Middleware для логирования запросов.
+- Модульные и интеграционные тесты.
 
-## Структура проекта
+## Запуск проекта
 
-- `cmd/api/main.go` — точка входа приложения.
-- `internal/adapter/http/` — роутер и HTTP-обработчики.
-- `internal/service/` — бизнес-логика.
-- `internal/adapter/repository/postgres/` — репозитории PostgreSQL.
-- `internal/external/http/` — клиенты внешних API (геокодинг и погода).
-- `internal/domain/` — доменные модели и интерфейсы репозиториев.
-- `api/openapi.yaml` — OpenAPI спецификация.
-- `migrations/init.sql` — SQL-инициализация схемы БД.
+Проект полностью контейнеризирован и запускается одной командой:
 
-## Требования
+```bash
+docker compose up --build
+```
 
-- Установленный Go.
-- Установленный PostgreSQL.
-- Созданная база данных, например `weather_db`.
+После запуска будут доступны:
+- API Service: `http://localhost:8080`
+- Gateway Service: `http://localhost:8081`
+- Swagger UI: `http://localhost:8080/docs`
+- Health Check API: `http://localhost:8080/health`
+- Health Check Gateway: `http://localhost:8081/health`
 
 ## Переменные окружения
 
-- `DATABASE_URL` — строка подключения к PostgreSQL.
+### API Service
+- `DATABASE_URL`: URL подключения к PostgreSQL.
+- `GATEWAY_URL`: URL Gateway Service (внутри Docker: `http://gateway-service:8081`).
+- `JWT_SECRET`: Секретный ключ для подписи токенов.
+- `PORT`: Порт сервиса (по умолчанию `:8080`).
 
-Если `DATABASE_URL` не задана, используется значение по умолчанию:
+### Gateway Service
+- `PORT`: Порт сервиса (по умолчанию `:8081`).
 
-`postgres://postgres:postgres@localhost:5432/weather_db?sslmode=disable`
+## Тестирование
 
-## Запуск миграции (init.sql)
+Для запуска тестов в `api-service`:
 
-В PowerShell:
-
-```powershell
-$env:PGPASSWORD="postgres"
-psql -h localhost -p 5432 -U postgres -d weather_db -f .\migrations\init.sql
+```bash
+cd api-service
+go test ./...
 ```
 
-Проверка, что таблицы созданы:
+## Структура проекта
 
-```powershell
-$env:PGPASSWORD="postgres"
-psql -h localhost -p 5432 -U postgres -d weather_db -c "\dt"
-```
-
-## Запуск сервера
-
-```powershell
-go run .\cmd\api\main.go
-```
-
-Сервис стартует на `http://localhost:8080`.
-
-## Документация API
-
-- Swagger UI: `GET /docs`
-- OpenAPI YAML: `GET /openapi.yaml`
-
-Полный контракт API описан в `api/openapi.yaml`.
-
-## Основные эндпоинты
-
-### Пользователи
-
-- `POST /users` — создать пользователя
-- `GET /users` — получить список пользователей
-- `GET /users/{id}` — получить пользователя по ID
-- `PUT /users/{id}` — обновить пользователя
-- `DELETE /users/{id}` — удалить пользователя
-
-### Города пользователя
-
-- `POST /users/{id}/cities` — добавить город
-- `GET /users/{id}/cities` — список городов пользователя
-- `DELETE /users/{id}/cities/{city_id}` — удалить город
-
-### Погода
-
-- `GET /users/{id}/weather` — текущая погода по всем городам пользователя
-- `GET /users/{id}/weather/history?city=...&limit=...&offset=...` — история погоды
-
-## Примечания
-
-- Описания погодных кодов в сервисе переведены на русский (`internal/service/weather_service.go`).
-- Если `GET /openapi.yaml` возвращает ошибку, проверьте корректность пути к файлу `api/openapi.yaml` относительно рабочей директории процесса.
+- `api-service/`: Код основного сервиса.
+- `gateway-service/`: Код сервиса-шлюза.
+- `docker-compose.yml`: Конфигурация оркестрации.

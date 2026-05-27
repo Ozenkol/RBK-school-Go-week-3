@@ -8,6 +8,7 @@ type Config struct {
 	DatabaseURL string
 	JWTSecret   string
 	Port        string
+	GatewayURL  string
 }
 
 func LoadConfig() *Config {
@@ -26,9 +27,15 @@ func LoadConfig() *Config {
 		port = ":8080"
 	}
 
+	gatewayURL := os.Getenv("GATEWAY_URL")
+	if gatewayURL == "" {
+		gatewayURL = "http://localhost:8081"
+	}
+
 	return &Config{
 		DatabaseURL: dbURL,
 		JWTSecret:   jwtSecret,
 		Port:        port,
+		GatewayURL:  gatewayURL,
 	}
 }
