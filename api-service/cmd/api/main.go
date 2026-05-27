@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"http_server/internal/config"
-	"http_server/internal/external/http"
+	"http_server/internal/external/gateway"
 	"http_server/internal/handler"
 	"http_server/internal/logger"
 	"http_server/internal/repository"
@@ -34,8 +34,7 @@ func main() {
 
 	httpClient := &stdhttp.Client{Timeout: 10 * time.Second}
 
-	weatherAPI := external.NewWeatherClient(httpClient)
-	geoAPI := external.NewGeolocationClient(httpClient)
+	gatewayClient := gateway.NewGatewayClient(httpClient, cfg.GatewayURL)
 
 	userRepo := repository.NewUserRepository(db)
 	cityRepo := repository.NewCityRepository(db)
@@ -43,7 +42,7 @@ func main() {
 
 	userService := service.NewUserService(userRepo, l)
 	cityService := service.NewCityService(cityRepo, l)
-	weatherService := service.NewWeatherService(userRepo, cityRepo, historyRepo, weatherAPI, geoAPI, l)
+	weatherService := service.NewWeatherService(userRepo, cityRepo, historyRepo, gatewayClient, gatewayClient, l)
 
 	userHandler := handler.NewUserHandler(userService)
 	cityHandler := handler.NewCityHandler(cityService)

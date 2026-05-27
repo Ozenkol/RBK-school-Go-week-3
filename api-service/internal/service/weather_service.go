@@ -17,8 +17,8 @@ type GeolocationAPI interface {
 }
 
 type WeatherResponse struct {
-	Temperature float64
-	WeatherCode int
+	Temperature float64 `json:"temperature"`
+	WeatherCode int     `json:"weather_code"`
 }
 
 type WeatherServiceImpl struct {
